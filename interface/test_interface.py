@@ -18,7 +18,7 @@ from images_tables.table.table_info import *
 from utils.rm_equations import *
 from minioStore.store import store_images
 from minioStore.changePath import changeImagesPath
-from utils.client import create_client
+from utils.client import create_client, create_async_client, get_model_name
 import json
 from  utils.get_index_list import get_page_index_list
 from red_title.redtitle import red_title_process
@@ -35,10 +35,17 @@ async def test_interface_json(save_filepath,vlm_enable,red_title_enable,image_cl
 
     print(f"接口1核心逻辑参数: vlm_enable={vlm_enable}, red_title_enable={red_title_enable}, image_class={image_class}, image_desc={image_desc}, image_html={image_html}, table_kv={table_kv}, table_desc={table_desc}, table_html={table_html}")
     print("创建大模型客户端...")
-    title_client = create_client(cfg['title_model']['BASE_URL'], cfg['title_model']['API_KEY'], cfg['title_model']['connection_timeout'], cfg['title_model']['process_timeout'])
-    image_client = create_client(cfg['image_model']['BASE_URL'], cfg['image_model']['API_KEY'], cfg['image_model']['connection_timeout'], cfg['image_model']['process_timeout'])
-    table_client = create_client(cfg['table_model']['BASE_URL'], cfg['table_model']['API_KEY'], cfg['table_model']['connection_timeout'], cfg['table_model']['process_timeout'])
-    red_title_client = create_client(cfg['red_title_model']['BASE_URL'], cfg['red_title_model']['API_KEY'], cfg['red_title_model']['connection_timeout'], cfg['red_title_model']['process_timeout'])
+    title_client = create_client(cfg['title_model'])
+    image_client = create_async_client(
+        cfg['image_model'],
+        max_connections=cfg['image_process_nums'],
+        require_multimodal=True,
+    )
+    table_client = create_async_client(
+        cfg['table_model'],
+        max_connections=cfg['table_process_nums'],
+    )
+    red_title_client = create_client(cfg['red_title_model'], require_multimodal=True)
     print("大模型客户端创建完成")
     
     status_code = 200
@@ -71,7 +78,7 @@ async def test_interface_json(save_filepath,vlm_enable,red_title_enable,image_cl
         title_start_time = time.perf_counter()  # 记录标题处理开始时间
         json_data, title_error_info = title_process(
             title_client,#大模型client
-            cfg['title_model']['MODEL'],
+            get_model_name(cfg['title_model']),
             json_data,#json数据，避免io
             output_path,
             file_name,
@@ -82,11 +89,11 @@ async def test_interface_json(save_filepath,vlm_enable,red_title_enable,image_cl
 
         #print(f"标题层级分析完成，json数据: {json_data}")
         image_start_time = time.perf_counter()  # 记录图片处理开始时间
-        json_data , image_error_msg, image_count = add_image_info(json_data, vlm_enable, image_client,cfg['image_model']['MODEL'], output_path, folder_name, image_class, image_desc, image_html)
+        json_data, image_error_msg, image_count = await add_image_info(json_data, vlm_enable, image_client, get_model_name(cfg['image_model']), output_path, folder_name, image_class, image_desc, image_html)
         image_time = time.perf_counter() - image_start_time  # 计算图片处理耗时
 
         table_start_time = time.perf_counter()  # 记录表格处理开始时间
-        json_data, table_error_info, table_count= add_table_info(json_data, vlm_enable, table_client,cfg['table_model']['MODEL'], output_path, folder_name, table_kv, table_desc, table_html)
+        json_data, table_error_info, table_count = await add_table_info(json_data, vlm_enable, table_client, get_model_name(cfg['table_model']), output_path, folder_name, table_kv, table_desc, table_html)
         table_time = time.perf_counter() - table_start_time  # 计算表格处理耗时
 
         #上传图片到minio
@@ -109,7 +116,7 @@ async def test_interface_json(save_filepath,vlm_enable,red_title_enable,image_cl
                 images_output_path,#pdf转图片的保存路径
                 json_data,#待处理的完整json数据
                 red_title_client,#已创建好的大模型client
-                cfg['red_title_model']['MODEL'], # 大模型model name
+                get_model_name(cfg['red_title_model']), # 大模型model name
                 delete_pages=to_delete_page_index_list
                 )
             json_data = result.get("modified_json", json_data)  # 如果处理成功，使用修改后的JSON；否则继续使用原JSON
@@ -135,8 +142,8 @@ async def test_interface_json(save_filepath,vlm_enable,red_title_enable,image_cl
         status_message = f"INTERNAL_ERROR: {str(e)}"
     
     title_client.close()
-    image_client.close()
-    table_client.close()
+    await image_client.close()
+    await table_client.close()
     red_title_client.close()
     
 

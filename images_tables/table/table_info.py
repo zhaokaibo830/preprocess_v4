@@ -3,6 +3,7 @@ from .tools import table_extract_async
 
 
 import asyncio
+import time
 from pathlib import Path
 
 
@@ -76,7 +77,8 @@ async def add_table_info(
         return full_json_data, table_error_msg, 0
 
     # ---- 每个表格起一个 coroutine，异常在函数内 catch，不抛出 ----
-    async def process_one(block, table_html_str, table_title):
+    async def process_one(block, table_html_str, table_title, item_index):
+        item_started_at = time.perf_counter()
         try:
             block["llm_process"] = await table_extract_async(
                 table_html_input=table_html_str,
@@ -87,15 +89,22 @@ async def add_table_info(
                 client=client,
                 model_name=model_name,
             )
+            print(
+                f"[表格处理] 第{item_index}/{table_count}张完成，"
+                f"耗时 {time.perf_counter() - item_started_at:.3f}s"
+            )
             return None
         except Exception as e:
             err = str(e)
             block["llm_process"] = build_table_error_json(err, original_html=table_html_str)
-            print(f"表格处理失败: {err}")
+            print(
+                f"[表格处理] 第{item_index}/{table_count}张失败，"
+                f"耗时 {time.perf_counter() - item_started_at:.3f}s，错误: {err}"
+            )
             return err
 
     errs = await asyncio.gather(
-        *(process_one(b, h, t) for b, h, t in items)
+        *(process_one(b, h, t, index) for index, (b, h, t) in enumerate(items, start=1))
     )
 
     for e in errs:

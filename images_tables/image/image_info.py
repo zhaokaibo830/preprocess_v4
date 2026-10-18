@@ -2,6 +2,7 @@ from pathlib import Path
 from .tools import analyze_image_content_async
 
 import asyncio
+import time
 from pathlib import Path
 
 
@@ -62,6 +63,10 @@ async def add_image_info(
 
     # ---- 每张图起一个 coroutine，异常在函数内 catch，不抛出 ----
     async def process_one(block, img_path, img_title):
+        item_started_at = time.perf_counter()
+        item_index = next(
+            index for index, item in enumerate(items, start=1) if item[0] is block
+        )
         try:
             block["llm_process"] = await analyze_image_content_async(
                 img_path,
@@ -72,11 +77,19 @@ async def add_image_info(
                 client,
                 model_name,
             )
+            print(
+                f"[图片处理] 第{item_index}/{image_count}张完成，"
+                f"耗时 {time.perf_counter() - item_started_at:.3f}s，路径: {img_path}"
+            )
             return None
         except Exception as e:
             err = str(e)
             block["llm_process"] = build_consistent_error_json(err)
-            print(f"图片处理失败({img_path}): {err}")
+            print(
+                f"[图片处理] 第{item_index}/{image_count}张失败，"
+                f"耗时 {time.perf_counter() - item_started_at:.3f}s，"
+                f"路径: {img_path}，错误: {err}"
+            )
             return err
 
     errs = await asyncio.gather(

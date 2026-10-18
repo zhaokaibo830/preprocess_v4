@@ -183,8 +183,18 @@ async def proxy_minio_image(bucket: str, object_path: str):
     )
 AVALIABLE_FORMATS = ["pdf", "docx", "doc", "wps", "odt", "pptx", "ppt", "ofd", "md", "ceb", "jpg", "jpeg", "png", "txt"]
 
+def _expand_config_env(value):
+    if isinstance(value, dict):
+        return {key: _expand_config_env(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_expand_config_env(item) for item in value]
+    if isinstance(value, str):
+        return os.path.expandvars(value)
+    return value
+
+
 with open("config.yaml", 'r', encoding='utf-8') as file:
-    cfg = yaml.safe_load(file)
+    cfg = _expand_config_env(yaml.safe_load(file))
 
 
 
