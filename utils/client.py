@@ -18,6 +18,41 @@ class HttpClientError(RuntimeError):
     """Raised when the configured HTTP chat endpoint cannot be used."""
 
 
+def _stream_chunk_content(chunk: Any) -> str | None:
+    """Extract text from a streaming chunk without assuming choices is populated."""
+    choices = getattr(chunk, "choices", None)
+    if choices is None and isinstance(chunk, Mapping):
+        choices = chunk.get("choices")
+    if not choices:
+        # Some providers emit a final usage/metadata chunk with no choices.
+        return None
+    if not isinstance(choices, (list, tuple)):
+        logger.warning(
+            "Ignoring streaming chunk with invalid choices type %s",
+            type(choices).__name__,
+        )
+        return None
+
+    first_choice = choices[0]
+    delta = getattr(first_choice, "delta", None)
+    if delta is None and isinstance(first_choice, Mapping):
+        delta = first_choice.get("delta")
+    if delta is None:
+        logger.warning("Ignoring streaming chunk without delta: %r", chunk)
+        return None
+
+    content = getattr(delta, "content", None)
+    if content is None and isinstance(delta, Mapping):
+        content = delta.get("content")
+    if content is not None and not isinstance(content, str):
+        logger.warning(
+            "Ignoring streaming chunk with non-text content of type %s",
+            type(content).__name__,
+        )
+        return None
+    return content
+
+
 @dataclass(frozen=True)
 class _TransportConfig:
     call_type: str
@@ -311,7 +346,7 @@ def stream_text(client: Any, prompt: str, model: str = "qwen3-14b"):
         stream=True,
     )
     for chunk in stream:
-        content = getattr(getattr(chunk.choices[0], "delta", None), "content", None)
+        content = _stream_chunk_content(chunk)
         if content:
             yield content
 
@@ -354,7 +389,7 @@ def stream_image_description(
         extra_body={"chat_template_kwargs": {"enable_thinking": False}},
     )
     for chunk in stream:
-        content = getattr(getattr(chunk.choices[0], "delta", None), "content", None)
+        content = _stream_chunk_content(chunk)
         if content:
             yield content
 
@@ -397,7 +432,7 @@ async def stream_image_description_async(
         extra_body={"chat_template_kwargs": {"enable_thinking": False}},
     )
     async for chunk in stream:
-        content = getattr(getattr(chunk.choices[0], "delta", None), "content", None)
+        content = _stream_chunk_content(chunk)
         if content:
             yield content
 

@@ -1,5 +1,6 @@
 from pathlib import Path
 from .tools import table_extract_async
+from ..processing_policy import count_image_table_blocks
 
 
 import asyncio
@@ -17,6 +18,7 @@ async def add_table_info(
     table_kv: bool = True,
     table_desc: bool = True,
     table_html: bool = True,
+    skip_llm: bool = False,
 ):
     """
     异步版：所有表格并发处理；错误各自独立，不熔断。
@@ -28,6 +30,13 @@ async def add_table_info(
     if not (table_kv or table_desc or table_html):
         print("表格处理选项为空，跳过表格处理步骤。")
         return full_json_data, table_error_msg, 0
+
+    table_count = count_image_table_blocks(full_json_data)[1]
+    if skip_llm:
+        print(
+            f"图片和表格总数超过阈值，跳过表格大模型处理（保留{table_count}张表格原始内容）。"
+        )
+        return full_json_data, table_error_msg, table_count
 
     def build_table_error_json(reason, original_html: str = ""):
         err_dict = {"type": "table"}

@@ -23,6 +23,7 @@ import json
 from  utils.get_index_list import get_page_index_list
 from red_title.redtitle import red_title_process
 from utils.jsonchangefunction import convert_json_format
+from images_tables.processing_policy import should_skip_llm_processing
 AVALIABLE_FORMATS = ["pdf", "docx", "doc", "wps", "odt", "pptx", "ppt", "ofd", "md", "ceb", "jpg", "jpeg", "png", "txt"]
 
 async def test_interface_json(save_filepath,vlm_enable,red_title_enable,image_class,image_desc,image_html,table_kv,table_desc,table_html,cfg,request_id):
@@ -74,6 +75,9 @@ async def test_interface_json(save_filepath,vlm_enable,red_title_enable,image_cl
         json_data = await mineru_layout(save_filepath,output_path,request_id,output_path_temp,folder_name,vlm_enable,file_name)
         mineru_time = time.perf_counter() - mineru_start_time  # 计算mineru耗时
         print("mineru服务调用完成，开始后续处理...")
+        skip_asset_llm = should_skip_llm_processing(json_data)
+        if skip_asset_llm:
+            print("MinerU 输出中的图片和表格总数超过 10，跳过图片和表格大模型处理。")
         #print(f"mineru服务返回的初始json数据: {json_data}")
         title_start_time = time.perf_counter()  # 记录标题处理开始时间
         json_data, title_error_info = title_process(
@@ -89,11 +93,11 @@ async def test_interface_json(save_filepath,vlm_enable,red_title_enable,image_cl
 
         #print(f"标题层级分析完成，json数据: {json_data}")
         image_start_time = time.perf_counter()  # 记录图片处理开始时间
-        json_data, image_error_msg, image_count = await add_image_info(json_data, vlm_enable, image_client, get_model_name(cfg['image_model']), output_path, folder_name, image_class, image_desc, image_html)
+        json_data, image_error_msg, image_count = await add_image_info(json_data, vlm_enable, image_client, get_model_name(cfg['image_model']), output_path, folder_name, image_class, image_desc, image_html, skip_asset_llm)
         image_time = time.perf_counter() - image_start_time  # 计算图片处理耗时
 
         table_start_time = time.perf_counter()  # 记录表格处理开始时间
-        json_data, table_error_info, table_count = await add_table_info(json_data, vlm_enable, table_client, get_model_name(cfg['table_model']), output_path, folder_name, table_kv, table_desc, table_html)
+        json_data, table_error_info, table_count = await add_table_info(json_data, vlm_enable, table_client, get_model_name(cfg['table_model']), output_path, folder_name, table_kv, table_desc, table_html, skip_asset_llm)
         table_time = time.perf_counter() - table_start_time  # 计算表格处理耗时
 
         #上传图片到minio

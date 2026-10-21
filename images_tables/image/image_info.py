@@ -1,5 +1,6 @@
 from pathlib import Path
 from .tools import analyze_image_content_async
+from ..processing_policy import count_image_table_blocks
 
 import asyncio
 import time
@@ -16,6 +17,7 @@ async def add_image_info(
     image_class=True,
     image_desc=True,
     image_html=True,
+    skip_llm=False,
 ):
     """
     异步版：所有图片并发处理；错误各自独立，不熔断。
@@ -26,6 +28,13 @@ async def add_image_info(
     if not (image_class or image_desc or image_html):
         print("图片处理选项为空，跳过图片处理步骤。")
         return full_json_data, image_error_msg, 0
+
+    image_count = count_image_table_blocks(full_json_data)[0]
+    if skip_llm:
+        print(
+            f"图片和表格总数超过阈值，跳过图片大模型处理（保留{image_count}张图片原始内容）。"
+        )
+        return full_json_data, image_error_msg, image_count
 
     def build_consistent_error_json(reason):
         err_dict = {}

@@ -182,7 +182,43 @@
     #msg.ok { color: var(--success); background: var(--green-light); border: 1px solid var(--green-border); }
 
     /* ============= 结果面板 ============= */
-    .result-panel { flex-direction: column; gap: 16px; width: 100%; }
+    .result-panel { flex-direction: column; gap: 16px; width: 100%; position: relative; }
+    .result-loading-overlay {
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+      display: none;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 140px;
+      background: rgba(255,255,255,0.72);
+      border-radius: var(--radius);
+    }
+    .result-loading-overlay.show { display: flex; }
+    .result-loading-content {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 18px;
+      color: var(--green-deep);
+      background: rgba(255,255,255,0.94);
+      border: 1px solid var(--green-border);
+      border-radius: var(--radius);
+      box-shadow: 0 2px 10px rgba(0,82,56,0.12);
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .result-loading-spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid var(--green-border);
+      border-top-color: var(--green-primary);
+      border-radius: 50%;
+      animation: result-loading-spin 0.8s linear infinite;
+    }
+    @keyframes result-loading-spin {
+      to { transform: rotate(360deg); }
+    }
     .result-card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -490,6 +526,12 @@
 
     <!-- 结果面板：三个预览框 -->
     <aside class="result-panel" id="resultPanel">
+      <div class="result-loading-overlay" id="resultLoading" role="status" aria-live="polite">
+        <div class="result-loading-content">
+          <span class="result-loading-spinner" aria-hidden="true"></span>
+          <span>正在解析新文件，请稍候…</span>
+        </div>
+      </div>
 
       <!-- ✅ 1. 版面分析 PDF 卡片（仅预览+下载） -->
       <div class="result-card">
@@ -625,6 +667,7 @@ submitBtn.addEventListener('click', async () => {
   if (!jsonMode) return flash('请选择 JSON 模式', 'err');
 
   submitBtn.disabled = true;
+  setResultLoading(true);
   flash('正在处理，请稍候…', 'ok');
 
   const fd = new FormData();
@@ -649,6 +692,7 @@ submitBtn.addEventListener('click', async () => {
   } catch (e) {
     flash('处理失败：' + e.message, 'err');
   } finally {
+    setResultLoading(false);
     submitBtn.disabled = false;
   }
 });
@@ -656,6 +700,10 @@ submitBtn.addEventListener('click', async () => {
 function flash(text, type) {
   msgBox.textContent = text;
   msgBox.className = type + ' show';
+}
+
+function setResultLoading(isLoading) {
+  $('resultLoading').classList.toggle('show', isLoading && Boolean(resultData));
 }
 
 /* ==================== 切换到分屏并渲染结果 ==================== */

@@ -23,6 +23,7 @@ import json
 from  utils.get_index_list import get_page_index_list
 from red_title.redtitle import red_title_process
 from utils.jsonchangefunction import convert_json_format
+from images_tables.processing_policy import should_skip_llm_processing
 import ast
 AVALIABLE_FORMATS = ["pdf", "docx", "doc", "wps", "odt", "pptx", "ppt", "ofd", "md", "ceb", "jpg", "jpeg", "png", "txt"]
 def py_dict_to_json_var(py_dict_str):
@@ -144,6 +145,9 @@ async def interface1_json(save_filepath,vlm_enable,red_title_enable,image_class,
                 stage="mineru",
                 data=json_data
             )
+        skip_asset_llm = should_skip_llm_processing(json_data)
+        if skip_asset_llm:
+            print("MinerU 输出中的图片和表格总数超过 10，跳过图片和表格大模型处理。")
         #print(f"mineru服务返回的初始json数据: {json_data}")
         # with open('./test411.json', 'w', encoding='utf-8') as f:
         #     json.dump(json_data, f, ensure_ascii=False, indent=4)
@@ -167,11 +171,11 @@ async def interface1_json(save_filepath,vlm_enable,red_title_enable,image_class,
         #     json.dump(json_data, f, ensure_ascii=False, indent=4)
         # print(f"标题层级分析完成，json数据: {json_data}")
         image_started_at = start_stage("图片处理")
-        json_data, image_error_msg, image_count = await add_image_info(json_data, vlm_enable, image_client, get_model_name(cfg['image_model']), output_path, folder_name, image_class, image_desc, image_html)
+        json_data, image_error_msg, image_count = await add_image_info(json_data, vlm_enable, image_client, get_model_name(cfg['image_model']), output_path, folder_name, image_class, image_desc, image_html, skip_asset_llm)
         record_stage(f"图片处理（{image_count}张）", image_started_at)
 
         table_started_at = start_stage("表格处理")
-        json_data, table_error_msg, table_count = await add_table_info(json_data, vlm_enable, table_client, get_model_name(cfg['table_model']), output_path, folder_name, table_kv, table_desc, table_html)
+        json_data, table_error_msg, table_count = await add_table_info(json_data, vlm_enable, table_client, get_model_name(cfg['table_model']), output_path, folder_name, table_kv, table_desc, table_html, skip_asset_llm)
         record_stage(f"表格处理（{table_count}张）", table_started_at)
         
         #上传图片到minio
