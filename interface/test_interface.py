@@ -23,8 +23,8 @@ import json
 from  utils.get_index_list import get_page_index_list
 from red_title.redtitle import red_title_process
 from utils.jsonchangefunction import convert_json_format
-from images_tables.processing_policy import should_skip_llm_processing
-AVALIABLE_FORMATS = ["pdf", "docx", "doc", "wps", "odt", "pptx", "ppt", "ofd", "md", "ceb", "jpg", "jpeg", "png", "txt"]
+from images_tables.processing_policy import MAX_LLM_ASSET_COUNT, should_skip_llm_processing
+AVALIABLE_FORMATS = ["pdf", "docx", "doc", "wps", "odt", "pptx", "ppt", "ofd", "md", "ceb", "jpg", "jpeg", "png", "txt", "xlsx"]
 
 async def test_interface_json(save_filepath,vlm_enable,red_title_enable,image_class,image_desc,image_html,table_kv,table_desc,table_html,cfg,request_id):
 
@@ -55,6 +55,8 @@ async def test_interface_json(save_filepath,vlm_enable,red_title_enable,image_cl
     image_error_msg = ""
     table_error_msg = ""
     red_title_error_msg = ""
+    mineru_time = title_time = image_time = table_time = red_title_time = 0
+    image_count = table_count = 0
     try:
         #将文件转为pdf格式
         file_format = Path(save_filepath).suffix[1:]
@@ -77,27 +79,39 @@ async def test_interface_json(save_filepath,vlm_enable,red_title_enable,image_cl
         print("mineru服务调用完成，开始后续处理...")
         skip_asset_llm = should_skip_llm_processing(json_data)
         if skip_asset_llm:
-            print("MinerU 输出中的图片和表格总数超过 10，跳过图片和表格大模型处理。")
+            print(f"MinerU 输出中的图片和表格总数超过 {MAX_LLM_ASSET_COUNT}，跳过图片和表格大模型处理。")
         #print(f"mineru服务返回的初始json数据: {json_data}")
         title_start_time = time.perf_counter()  # 记录标题处理开始时间
-        json_data, title_error_info = title_process(
-            title_client,#大模型client
-            get_model_name(cfg['title_model']),
-            json_data,#json数据，避免io
-            output_path,
-            file_name,
-            folder_name,
-            vlm_enable
-        )
+        try:
+            json_data, title_error_msg = title_process(
+                title_client,#大模型client
+                get_model_name(cfg['title_model']),
+                json_data,#json数据，避免io
+                output_path,
+                file_name,
+                folder_name,
+                vlm_enable
+            )
+        except Exception as e:
+            title_error_msg = str(e)
+            print(f"[标题层级处理] 大模型调用失败，保留原始内容继续: {e}")
         title_time = time.perf_counter() - title_start_time  # 计算标题处理耗时
 
         #print(f"标题层级分析完成，json数据: {json_data}")
         image_start_time = time.perf_counter()  # 记录图片处理开始时间
-        json_data, image_error_msg, image_count = await add_image_info(json_data, vlm_enable, image_client, get_model_name(cfg['image_model']), output_path, folder_name, image_class, image_desc, image_html, skip_asset_llm)
+        try:
+            json_data, image_error_msg, image_count = await add_image_info(json_data, vlm_enable, image_client, get_model_name(cfg['image_model']), output_path, folder_name, image_class, image_desc, image_html, skip_asset_llm)
+        except Exception as e:
+            image_error_msg = str(e)
+            print(f"[图片处理] 大模型调用失败，保留原始内容继续: {e}")
         image_time = time.perf_counter() - image_start_time  # 计算图片处理耗时
 
         table_start_time = time.perf_counter()  # 记录表格处理开始时间
-        json_data, table_error_info, table_count = await add_table_info(json_data, vlm_enable, table_client, get_model_name(cfg['table_model']), output_path, folder_name, table_kv, table_desc, table_html, skip_asset_llm)
+        try:
+            json_data, table_error_msg, table_count = await add_table_info(json_data, vlm_enable, table_client, get_model_name(cfg['table_model']), output_path, folder_name, table_kv, table_desc, table_html, skip_asset_llm)
+        except Exception as e:
+            table_error_msg = str(e)
+            print(f"[表格处理] 大模型调用失败，保留原始内容继续: {e}")
         table_time = time.perf_counter() - table_start_time  # 计算表格处理耗时
 
         #上传图片到minio
@@ -114,17 +128,21 @@ async def test_interface_json(save_filepath,vlm_enable,red_title_enable,image_cl
             red_title_start_time = time.perf_counter()  # 记录红头处理开始时间
             #红头文件信息提取
             #返回加入红头文件信息的json和红头处理的错误信息，如果没有错误则为空字符串
-            to_delete_page_index_list = get_page_index_list(json_data)
-            result = red_title_process(
-                save_filepath,#pdf文件路径
-                images_output_path,#pdf转图片的保存路径
-                json_data,#待处理的完整json数据
-                red_title_client,#已创建好的大模型client
-                get_model_name(cfg['red_title_model']), # 大模型model name
-                delete_pages=to_delete_page_index_list
-                )
-            json_data = result.get("modified_json", json_data)  # 如果处理成功，使用修改后的JSON；否则继续使用原JSON
-            red_title_error_info = result.get("error", "")
+            try:
+                to_delete_page_index_list = get_page_index_list(json_data)
+                result = red_title_process(
+                    save_filepath,#pdf文件路径
+                    images_output_path,#pdf转图片的保存路径
+                    json_data,#待处理的完整json数据
+                    red_title_client,#已创建好的大模型client
+                    get_model_name(cfg['red_title_model']), # 大模型model name
+                    delete_pages=to_delete_page_index_list
+                    )
+                json_data = result.get("modified_json") or json_data  # 失败时为 None，必须回退到原 JSON
+                red_title_error_msg = result.get("error") or ""
+            except Exception as e:
+                red_title_error_msg = str(e)
+                print(f"[红头文件信息处理] 大模型调用失败，保留原始内容继续: {e}")
             red_title_time = time.perf_counter() - red_title_start_time  # 计算红头处理耗时
         #将json格式转换为甲方指定格式
         else:
@@ -155,18 +173,15 @@ async def test_interface_json(save_filepath,vlm_enable,red_title_enable,image_cl
         extra_errors = []
         if image_error_msg:
             extra_errors.append(f"图片提取异常: {image_error_msg}")
-            status_code = 500  # 部分成功
         if table_error_msg:
             extra_errors.append(f"表格提取异常: {table_error_msg}")
-            status_code = 500  # 部分成功
-        if red_title_error_msg: 
+        if red_title_error_msg:
             extra_errors.append(f"红头处理异常: {red_title_error_msg}")
-            status_code = 500  # 部分成功
-        if title_error_msg: 
+        if title_error_msg:
             extra_errors.append(f"标题层级分析异常: {title_error_msg}")
-            status_code = 500  # 部分成功
         if extra_errors:
-            status_message = "核心流程成功，大模型调用出错: " + " | ".join(extra_errors)
+            # 大模型失败不影响整体结果，错误信息已写入对应字段，这里只做提示
+            status_message = "PARTIAL_SUCCESS: 大模型调用出错，结果已按原格式返回: " + " | ".join(extra_errors)
     total_time = time.perf_counter() - start_time  # 计算总耗时
     return_json={
 

@@ -198,7 +198,7 @@ def format(input_path:Path):
     print("文件类型 :", suffix[1:])
     suffix_wo_point=suffix[1:]
     #print("suffix:  ",suffix_wo_point)
-    options={"docx":0, "doc":1,"wps":2,"odt":3,"pptx":4,"ppt":5,"ofd":6,"md":7,"ceb":8,"jpg":9,"jpeg":10,"png":11,"txt":12}
+    options={"docx":0, "doc":1,"wps":2,"odt":3,"pptx":4,"ppt":5,"ofd":6,"md":7,"ceb":8,"jpg":9,"jpeg":10,"png":11,"txt":12, "xlsx":0}  # xlsx 复用 office 转换分支
     option=options[suffix_wo_point]
     print("option:",option)
     if option==0 or option==1 or option==2 or option==4 or option==5:

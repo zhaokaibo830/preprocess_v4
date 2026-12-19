@@ -5,9 +5,7 @@
 
 ### LLM API 配置
 
-    "LLM_API_KEY": "sk-92d983e317d24d2da8ef19ddd2359008",
-    "LLM_BASE_URL": "https://dashscope.aliyuncs.com/compatible-mode/v1",
-    "LLM_MODEL": "qwen3-14b",
+标题模型配置统一维护在上级目录的 `config.yaml` 中，使用 `title_model.call_type` 选择 `openai` 或 `http`。API key 按配置文件现有方式填写，不要将真实密钥写入示例或日志。
     # 文件路径配置
     "INPUT_JSON_PATH": "xxxx.json",
     "OUTPUT_JSON_PATH": "processed_with_levels.json",

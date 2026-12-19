@@ -40,8 +40,8 @@ async def add_image_info(
         err_dict = {}
         if image_class:
             err_dict["type"] = "error"
-        if image_desc:
-            err_dict["desc"] = f"处理失败/已跳过: {reason}。本内容由AI生成，内容仅供参考。"
+        # 错误信息始终写入 desc，避免未勾选描述字段时错误完全丢失
+        err_dict["desc"] = f"处理失败/已跳过: {reason}。本内容由AI生成，内容仅供参考。"
         if image_html:
             err_dict["html"] = f"<table><tr><td>错误信息：{reason}</td></tr></table>"
         return err_dict

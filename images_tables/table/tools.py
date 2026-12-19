@@ -2,7 +2,7 @@ import json
 import io
 from openai import OpenAI
 from openai import APIConnectionError, APIError, RateLimitError
-from utils.client import stream_text, stream_image_description
+from utils.client import chat_text_async
 # 修改函数签名：kv, desc, html改为布尔值，并接收预初始化的client
 
 import asyncio
@@ -43,7 +43,8 @@ async def table_extract_async(
     # ==========================================
     async def make_api_call_kv(table_content, prompt):
         try:
-            completion = await client.chat.completions.create(
+            return await chat_text_async(
+                client,
                 model=model_name,
                 messages=[
                     {"role": "system", "content": "You are a helpful assistant."},
@@ -55,7 +56,6 @@ async def table_extract_async(
                     }
                 },
             )
-            return completion.choices[0].message.content
         except APIConnectionError as e:
             print(f"处理表格时API连接错误: {e}")
             raise
@@ -71,7 +71,8 @@ async def table_extract_async(
 
     async def make_api_call_desc(table_content, table_title, prompt):
         try:
-            completion = await client.chat.completions.create(
+            return await chat_text_async(
+                client,
                 model=model_name,
                 messages=[
                     {"role": "system", "content": "You are a helpful assistant."},
@@ -79,7 +80,6 @@ async def table_extract_async(
                 ],
                 extra_body={"enable_thinking": False},
             )
-            return completion.choices[0].message.content
         except APIConnectionError as e:
             print(f"处理表格时API连接错误: {e}")
             raise
@@ -295,7 +295,8 @@ def table_extract(table_html_input: str, title: str, table_kv: bool, table_desc:
 
 if __name__ == "__main__":
     # 配置参数
-    API_KEY = "sk-46af479b8d7b4a1489ff47b084831a0c"  # 替换为你的真实 Key
+    import os
+    API_KEY = os.environ["TABLE_OPENAI_API_KEY"]
     BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
     MODEL = "qwen-plus"
     table_html_example = "<table><tr><td>厂站</td><td>装置型号</td><td>调度命名</td></tr><tr><td>复龙站</td><td>2套SCS-500分布式稳定控制装置</td><td>复龙站安控装置1\n复龙站安控装置2</td></tr><tr><td>宜宾站</td><td>2套SCS-500分布式稳定控制装置</td><td>宜宾站安控装置1\n宜宾站安控装置2</td></tr><tr><td>向家坝左岸电厂</td><td>2套SCS-500分布式稳定控制装置</td><td>向家坝左岸电厂安控装置1\n向家坝左岸电厂安控装置2</td></tr><tr><td>向家坝右岸电厂</td><td>2套SCS-500分布式稳定控制装置</td><td>向家坝右岸电厂安控装置1\n向家坝右岸电厂安控装置2</td></tr><tr><td>溪洛渡左岸电厂</td><td>2套SCS-500分布式稳定控制装置</td><td>溪洛渡左岸电厂安控装置1\n溪洛渡左岸电厂安控装置2</td></tr><tr><td>泸州站</td><td>2套SCS-500分布式稳定控制装置</td><td>泸州站泸复安控装置1\n泸州站泸复安控装置2</td></tr><tr><td>沐溪站</td><td>2套SCS-500分布式稳定控制装置</td><td>沐溪站1号宾金直流安控装置\n沐溪站2号宾金直流安控装置</td></tr><tr><td colspan=\"3\">注:复龙站安控装置1、2,宜宾站安控装置1、2同属德阳安控系统与西南交直流协调控制系统;泸州站泸复安控装置1、2同属复龙-锦屏-宜宾安控系统。</td></tr></table>"

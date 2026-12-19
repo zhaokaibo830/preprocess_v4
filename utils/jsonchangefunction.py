@@ -78,7 +78,7 @@ def convert_json_format(json_data: Union[Dict, List]) -> List[Dict]:
                             return str(llm_item["table_html"])
                 elif isinstance(llm_data, dict) and "table_html" in llm_data:
                     return str(llm_data["table_html"])
-            
+
             for block in item.get("blocks", []):
                 for line in block.get("lines", []):
                     for span in line.get("spans", []):

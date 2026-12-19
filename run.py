@@ -77,9 +77,9 @@ app = FastAPI(docs_url=None, redoc_url=None)
 # MinIO 客户端（用于图片代理）
 # ================================================================
 minio_client = Minio(
-    endpoint=os.getenv("MINIO_ENDPOINT", "60.204.211.83:10000"),
-    access_key=os.getenv("MINIO_ACCESS_KEY", "minioadmin"),
-    secret_key=os.getenv("MINIO_SECRET_KEY", "minioadmin123"),
+    endpoint=os.getenv("MINIO_ENDPOINT", "127.0.0.1:9000"),
+    access_key=os.getenv("MINIO_ACCESS_KEY", ""),
+    secret_key=os.getenv("MINIO_SECRET_KEY", ""),
     secure=False,  # MinIO 走 HTTP（10000 端口）
 )
 
@@ -159,7 +159,7 @@ async def proxy_minio_image(bucket: str, object_path: str):
         },
     )
 """
-MINIO_WEB_BASE = "http://10.208.127.189:29101"
+MINIO_WEB_BASE = os.getenv("MINIO_WEB_BASE", "http://127.0.0.1:9000")
 @app.get("/api/v1/image-proxy/{bucket}/{object_path:path}")
 async def proxy_minio_image(bucket: str, object_path: str):
     if ".." in object_path or ".." in bucket:
@@ -181,7 +181,7 @@ async def proxy_minio_image(bucket: str, object_path: str):
         media_type=mime,
         headers={"Cache-Control": "public, max-age=3600"},
     )
-AVALIABLE_FORMATS = ["pdf", "docx", "doc", "wps", "odt", "pptx", "ppt", "ofd", "md", "ceb", "jpg", "jpeg", "png", "txt"]
+AVALIABLE_FORMATS = ["pdf", "docx", "doc", "wps", "odt", "pptx", "ppt", "ofd", "md", "ceb", "jpg", "jpeg", "png", "txt", "xlsx"]
 
 def _expand_config_env(value):
     if isinstance(value, dict):
@@ -563,8 +563,21 @@ async def preprocess_web(
         json_preview = "".join(preview_lines)
         json_truncated = len(preview_lines) >= MAX_PREVIEW_LINES
         pdf_filename = f"{file_name}_layout.pdf"
+
+        # 透传内部处理状态：核心成功但大模型部分失败时为 partial_success
+        result_status_code = result.get("status_code", 200) if isinstance(result, dict) else 200
+        result_status_message = result.get("status_message", "") if isinstance(result, dict) else ""
+        if result_status_code != 200:
+            web_status = "error"
+        elif str(result_status_message).startswith("PARTIAL_SUCCESS"):
+            web_status = "partial_success"
+        else:
+            web_status = "success"
+
         return JSONResponse({
-            "status": "success",
+            "status": web_status,
+            "status_code": result_status_code,
+            "status_message": result_status_message,
             "request_id": request_id,
 
             # 文件名（前端显示用）
@@ -657,4 +670,4 @@ async def download_result(folder_name: str, vlm_mode: str, filename: str):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("run:app", host="0.0.0.0", port=8007,workers=cfg['workers'])
+    uvicorn.run("run:app", host="0.0.0.0", port=10025,workers=cfg['workers'])

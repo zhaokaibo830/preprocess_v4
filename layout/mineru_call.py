@@ -26,8 +26,10 @@ async def call_mineru_api(input_file_path, output_dir, backend):
             }
             # 异步发送请求，此时 8000 服务可以去干别的事
             print("发送请求到mineru服务...")
-            response = await client.post("http://127.0.0.1:8000/file_parse", files=files, data=data)
+            response = await client.post(os.getenv("MINERU_API_URL", "http://127.0.0.1:8008/file_parse"), files=files, data=data)
             print("收到mineru服务响应")
+            if response.status_code != 200:
+                raise RuntimeError(f"MinerU 服务返回 {response.status_code}: {response.text[:500]}")
             return response.json()
 
 

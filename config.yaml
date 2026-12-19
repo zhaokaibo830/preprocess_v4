@@ -1,106 +1,98 @@
 output_path: ../data/output
 output_path_temp: ../data/temp
-
-# call_type 可选 openai/http，缺省按 openai 处理。两套配置互不覆盖。
+task_timeout_seconds: 300
 title_model:
   call_type: openai
   openai:
-    API_KEY: sk-fa25a0986eed43e3865f723ed0789986
-    BASE_URL: https://dashscope.aliyuncs.com/compatible-mode/v1
+    API_KEY: ${TITLE_MODEL_OPENAI_API_KEY}
+    BASE_URL: ${TITLE_MODEL_OPENAI_BASE_URL}
     MODEL: qwen3.5-27b
     connection_timeout: 20
     process_timeout: 600
   http:
-    address: http://25.75.64.157:80/lmp-cloud-ias-server/api/llm/chat/completions/V2
-    Authentication: 288f60293e6442619dae134854fd9bb2
+    address: ${TITLE_MODEL_HTTP_ADDRESS}
+    Authentication: ${TITLE_MODEL_HTTP_AUTHENTICATION}
     MODEL: SGGM_NLP_80B_C2_1
     connection_timeout: 20
     process_timeout: 600
     supports_multimodal: false
     supports_stream: false
-  # 兼容旧业务/脚本读取；新代码使用上面的 transport 配置。
-  API_KEY: sk-fa25a0986eed43e3865f723ed0789986
-  BASE_URL: https://dashscope.aliyuncs.com/compatible-mode/v1
+  API_KEY: ${TITLE_MODEL_API_KEY}
+  BASE_URL: ${TITLE_MODEL_BASE_URL}
   MODEL: qwen3.5-27b
   connection_timeout: 20
   process_timeout: 600
-
 image_model:
   call_type: openai
   openai:
-    API_KEY: sk-fa25a0986eed43e3865f723ed0789986
-    BASE_URL: https://dashscope.aliyuncs.com/compatible-mode/v1
+    API_KEY: ${IMAGE_MODEL_OPENAI_API_KEY}
+    BASE_URL: ${IMAGE_MODEL_OPENAI_BASE_URL}
     MODEL: qwen3.5-27b
     connection_timeout: 20
     process_timeout: 180
   http:
-    address: http://25.75.64.157:80/lmp-cloud-ias-server/api/llm/chat/completions/V2
-    Authentication: 288f60293e6442619dae134854fd9bb2
+    address: ${IMAGE_MODEL_HTTP_ADDRESS}
+    Authentication: ${IMAGE_MODEL_HTTP_AUTHENTICATION}
     MODEL: SGGM_NLP_80B_C2_1
     connection_timeout: 20
     process_timeout: 180
     supports_multimodal: false
     supports_stream: false
-  API_KEY: sk-fa25a0986eed43e3865f723ed0789986
-  BASE_URL: https://dashscope.aliyuncs.com/compatible-mode/v1
+  API_KEY: ${IMAGE_MODEL_API_KEY}
+  BASE_URL: ${IMAGE_MODEL_BASE_URL}
   MODEL: qwen3.5-27b
   connection_timeout: 20
   process_timeout: 180
-
 table_model:
   call_type: openai
   openai:
-    API_KEY: sk-fa25a0986eed43e3865f723ed0789986
-    BASE_URL: https://dashscope.aliyuncs.com/compatible-mode/v1
+    API_KEY: ${TABLE_MODEL_OPENAI_API_KEY}
+    BASE_URL: ${TABLE_MODEL_OPENAI_BASE_URL}
     MODEL: qwen3.5-27b
     connection_timeout: 20
     process_timeout: 300
   http:
-    address: http://25.75.64.157:80/lmp-cloud-ias-server/api/llm/chat/completions/V2
-    Authentication: 288f60293e6442619dae134854fd9bb2
+    address: ${TABLE_MODEL_HTTP_ADDRESS}
+    Authentication: ${TABLE_MODEL_HTTP_AUTHENTICATION}
     MODEL: SGGM_NLP_80B_C2_1
     connection_timeout: 20
     process_timeout: 300
     supports_multimodal: false
     supports_stream: false
-  API_KEY: sk-fa25a0986eed43e3865f723ed0789986
-  BASE_URL: https://dashscope.aliyuncs.com/compatible-mode/v1
+  API_KEY: ${TABLE_MODEL_API_KEY}
+  BASE_URL: ${TABLE_MODEL_BASE_URL}
   MODEL: qwen3.5-27b
   connection_timeout: 20
   process_timeout: 300
-
 red_title_model:
   call_type: openai
   openai:
-    API_KEY: sk-1fdbb0e4ce3943bab4b300ca867c1315
-    BASE_URL: https://dashscope.aliyuncs.com/compatible-mode/v1
+    API_KEY: ${RED_TITLE_MODEL_OPENAI_API_KEY}
+    BASE_URL: ${RED_TITLE_MODEL_OPENAI_BASE_URL}
     MODEL: qwen3.5-27b
     connection_timeout: 20
     process_timeout: 180
   http:
-    address: http://25.75.64.157:80/lmp-cloud-ias-server/api/llm/chat/completions/V2
-    Authentication: 288f60293e6442619dae134854fd9bb2
+    address: ${RED_TITLE_MODEL_HTTP_ADDRESS}
+    Authentication: ${RED_TITLE_MODEL_HTTP_AUTHENTICATION}
     MODEL: SGGM_NLP_80B_C2_1
     connection_timeout: 20
     process_timeout: 180
     supports_multimodal: false
     supports_stream: false
-  API_KEY: sk-1fdbb0e4ce3943bab4b300ca867c1315
-  BASE_URL: https://dashscope.aliyuncs.com/compatible-mode/v1
+  API_KEY: ${RED_TITLE_MODEL_API_KEY}
+  BASE_URL: ${RED_TITLE_MODEL_BASE_URL}
   MODEL: qwen3.5-27b
   connection_timeout: 20
   process_timeout: 180
 MinIO:
-  IP: 60.204.211.83:10000
-  ACCESS_KEY: minioadmin
-  SECRET_KEY: minioadmin123
+  IP: ${MINIO_IP}
+  ACCESS_KEY: ${MINIO_ACCESS_KEY}
+  SECRET_KEY: ${MINIO_SECRET_KEY}
   BUCKET_NAME: preprocess
-
 workers: 2
-
 image_process_nums: 10
 table_process_nums: 10
-
 title_process:
-  extract_mode: json_only # json_only, hybrid, multimodal_only
-  precision_profile: balanced # balanced, fast, precise
+  extract_mode: json_only
+  precision_profile: balanced

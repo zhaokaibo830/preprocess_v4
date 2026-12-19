@@ -5,7 +5,7 @@ import sys
 from typing import Any, Dict, Iterable, List, Optional, Tuple, Union
 from pathlib import Path
 import time
-from utils.client import stream_text
+from utils.client import chat_text, stream_enabled
 from openai import OpenAI
 import base64
 import mimetypes
@@ -1197,6 +1197,15 @@ def title_process(client,
             },
         ]
 
+        if getattr(client_obj, '_http_transport', False) or not stream_enabled(client_obj):
+            return chat_text(
+                client_obj,
+                model=model_name,
+                messages=chat_messages,
+                extra_body=None if getattr(client_obj, '_http_transport', False)
+                else build_qwen_no_think_extra_body(),
+            )
+
         try:
             if hasattr(client_obj, 'responses') and hasattr(client_obj.responses, 'stream'):
                 answer = ''
@@ -1382,41 +1391,14 @@ def title_process(client,
 ]
 """
         try:
-            answer = ''
-            # 【核心修改】：绕过自动生成的 stream_text，直接调用原生底层的流式接口
-            stream = client_obj.chat.completions.create(
+            return chat_text(
+                client_obj,
                 model=model_name,
                 messages=[{"role": "user", "content": prompt}],
-                stream=True,
-                # vLLM + Qwen3/Qwen3.5 官方关闭思考方式：必须放在 chat_template_kwargs 中。
-                extra_body=build_qwen_no_think_extra_body()
+                # http 通道不传 extra_body，避免对端拒绝未知字段
+                extra_body=None if getattr(client_obj, '_http_transport', False)
+                else build_qwen_no_think_extra_body(),
             )
-
-            # 自行解析返回的流式数据块（Chunk）
-            for chunk in stream:
-                delta_text = ''
-                choices = getattr(chunk, 'choices', None) or []
-                if choices:
-                    delta_obj = getattr(choices[0], 'delta', None)
-
-                    if isinstance(delta_obj, dict):
-                        # 显式忽略 reasoning / reasoning_content，避免思考过程进入 answer。
-                        _ = delta_obj.get('reasoning', None)
-                        _ = delta_obj.get('reasoning_content', None)
-                        content = delta_obj.get('content', None)
-                    else:
-                        # Qwen / vLLM 兼容 OpenAI 流式返回中常见：
-                        # delta.reasoning_content = 思考过程；delta.content = 最终回答。
-                        _ = getattr(delta_obj, 'reasoning', None)
-                        _ = getattr(delta_obj, 'reasoning_content', None)
-                        content = getattr(delta_obj, 'content', None)
-
-                    if isinstance(content, str):
-                        delta_text = content
-                if delta_text:
-                    answer += delta_text
-                    
-            return answer
         except Exception as e:
             print(f'Error during LLM structure polishing: {e}')
             raise RuntimeError(f'标题层级分析LLM调用失败: {str(e)}')

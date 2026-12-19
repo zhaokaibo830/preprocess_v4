@@ -1,6 +1,6 @@
 """Policies for limiting expensive image and table LLM processing."""
 
-MAX_LLM_ASSET_COUNT = 10
+MAX_LLM_ASSET_COUNT = 20
 
 
 def count_image_table_blocks(json_data):
